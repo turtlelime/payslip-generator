@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Payslip Generator — Turtlelime</title>
+<meta name="description" content="Free payslip format generator. Enter your own earnings and deduction amounts or rates, preview, and print or save as PDF. Format only — not tax, PF, ESI or legal advice.">
+<style>
+  :root{--lime:#8dc63f;--ink:#17200f;--cream:#fffdf3;--line:#dfe6cf}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--cream);color:var(--ink)}
+  header{background:#fff;border-bottom:3px solid var(--lime);padding:14px 20px;display:flex;align-items:center;gap:14px}
+  header img{height:52px;width:52px;object-fit:contain;border-radius:50%}
+  header h1{margin:0;font-size:24px} header h1 span{color:var(--lime)}
+  header p{margin:2px 0 0;color:#5a6650;font-size:14px}
+  main{max-width:1100px;margin:0 auto;padding:20px;display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  @media(max-width:860px){main{grid-template-columns:1fr}}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px}
+  h2{font-size:17px;margin:14px 0 10px} h2:first-child{margin-top:0}
+  label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+  input,select{width:100%;padding:9px 10px;border:1px solid #c9d4b4;border-radius:8px;font-size:15px;background:#fff}
+  .row{display:grid;grid-template-columns:1.4fr .8fr .7fr auto;gap:6px;margin-bottom:6px;align-items:end}
+  .row small{color:#77806c;font-weight:400}
+  button{cursor:pointer;border:0;border-radius:9px;padding:10px 16px;font-size:15px;font-weight:700}
+  .add{background:#eef6df;color:var(--ink);padding:7px 12px;font-size:13px}
+  .del{background:#fdecec;color:#a33;padding:9px 10px}
+  .print{background:var(--lime);color:#fff;width:100%;margin-top:16px;font-size:17px;padding:13px}
+  .note{font-size:13px;color:#5a6650;background:#f4f8ea;border-radius:9px;padding:10px 12px;margin-top:14px;line-height:1.5}
+  /* Payslip preview */
+  #slip{border:1.5px solid #333;padding:26px;background:#fff;color:#111}
+  #slip h3{text-align:center;margin:0;font-size:21px}
+  #slip .sub{text-align:center;color:#444;margin:3px 0 0;font-size:13px}
+  #slip .title{text-align:center;font-weight:800;letter-spacing:2px;margin:16px 0 4px;font-size:16px}
+  #slip table{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}
+  #slip th,#slip td{border:1px solid #999;padding:7px 9px;text-align:left}
+  #slip td.amt,#slip th.amt{text-align:right;white-space:nowrap}
+  #slip .meta td{border:0;padding:3px 0}
+  #slip .tot{font-weight:800;background:#f2f2f2}
+  #slip .net{font-weight:800;font-size:16px;background:#eef6df}
+  #slip .words{margin-top:12px;font-size:14px}
+  #slip .sign{margin-top:44px;display:flex;justify-content:space-between;font-size:13px;color:#333}
+  footer{text-align:center;padding:18px;font-size:13px;color:#5a6650}
+  footer a{color:var(--ink);font-weight:700}
+  @media print{
+    header,.no-print,footer{display:none!important}
+    main{display:block;padding:0;max-width:none}
+    .card{border:0;padding:0}
+    body{background:#fff}
+  }
+</style>
+</head>
+<body>
+<header>
+  <img src="turtlelime-logo.jpg" alt="Turtlelime logo">
+  <div>
+    <h1>Payslip <span>Generator</span></h1>
+    <p>Enter your own figures, preview the slip, print or save as PDF. Everything stays in your browser.</p>
+  </div>
+</header>
+
+<main>
+  <section class="card no-print" aria-label="Payslip details form">
+    <h2>Company</h2>
+    <label>Company name <input id="company" value="Your Company Name"></label>
+    <label>Company address <input id="companyAddr" placeholder="City, State"></label>
+
+    <h2>Employee</h2>
+    <label>Employee name <input id="empName" placeholder="e.g. Asha Menon"></label>
+    <label>Employee code <input id="empCode" placeholder="e.g. EMP-0001"></label>
+    <label>Designation <input id="designation" placeholder="e.g. Designer"></label>
+    <label>Pay month <input id="payMonth" type="month"></label>
+    <label>Days payable <input id="days" type="number" min="0" max="31" placeholder="e.g. 30"></label>
+
+    <h2>Earnings</h2>
+    <div id="earnRows"></div>
+    <button type="button" class="add" id="addEarn">+ Add earning</button>
+
+    <h2>Deductions</h2>
+    <p class="note" style="margin:0 0 10px">Amounts and rates are entered by you. If you enter a % rate, it is calculated on the <b>first earning row</b> (usually Basic). No PF, ESI, tax or any statutory rate is pre-filled or claimed by this tool.</p>
+    <div id="dedRows"></div>
+    <button type="button" class="add" id="addDed">+ Add deduction</button>
+
+    <button type="button" class="print" id="printBtn">Print / Save as PDF</button>
+    <p class="note"><b>Format only.</b> This tool only formats figures you enter. It does not calculate statutory compliance and is not PF, ESI, professional-tax, income-tax or legal advice. Please verify all figures and rates yourself before issuing a payslip.</p>
+  </section>
+
+  <section class="card" aria-label="Payslip preview">
+    <div id="slip">
+      <h3 id="sCompany">Your Company Name</h3>
+      <p class="sub" id="sCompanyAddr"></p>
+      <p class="title">PAYSLIP <span id="sMonth"></span></p>
+      <table class="meta">
+        <tr><td><b>Employee:</b> <span id="sName">—</span></td><td><b>Code:</b> <span id="sCode">—</span></td></tr>
+        <tr><td><b>Designation:</b> <span id="sDesig">—</span></td><td><b>Days payable:</b> <span id="sDays">—</span></td></tr>
+      </table>
+      <table>
+        <thead><tr><th>Earnings</th><th class="amt">Amount (₹)</th><th>Deductions</th><th class="amt">Amount (₹)</th></tr></thead>
+        <tbody id="sBody"></tbody>
+        <tfoot>
+          <tr class="tot"><td>Total Earnings</td><td class="amt" id="sEarnTot">0.00</td><td>Total Deductions</td><td class="amt" id="sDedTot">0.00</td></tr>
+          <tr class="net"><td colspan="3">Net Pay</td><td class="amt" id="sNet">0.00</td></tr>
+        </tfoot>
+      </table>
+      <p class="words"><b>Net pay in words:</b> <span id="sWords">Zero Rupees only</span></p>
+      <div class="sign"><span>Employee signature</span><span>Authorised signatory</span></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <a href="https://www.turtlelime.com">www.turtlelime.com</a> — Payslip format inspired by payslip-generator by CrmLeaf (MIT License). This page is original Turtlelime code; no upstream code was copied.
+</footer>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const fmt = n => (Math.round(n*100)/100).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
+const num = v => { const n = parseFloat(v); return isFinite(n) ? n : 0; };
+
+function makeRow(container, label, amount, rate){
+  const div = document.createElement("div");
+  div.className = "row";
+  div.innerHTML =
+    '<label style="margin:0">Name<input class="r-name" value=""></label>' +
+    '<label style="margin:0">Amount ₹<input class="r-amt" type="number" min="0" step="0.01" placeholder="0"></label>' +
+    '<label style="margin:0">or % rate<small> (ded. only)</small><input class="r-rate" type="number" min="0" step="0.01" placeholder="—"></label>' +
+    '<button type="button" class="del" aria-label="Remove row">✕</button>';
+  div.querySelector(".r-name").value = label || "";
+  if(amount !== undefined && amount !== "") div.querySelector(".r-amt").value = amount;
+  if(rate !== undefined && rate !== "") div.querySelector(".r-rate").value = rate;
+  div.querySelector(".del").addEventListener("click", () => { div.remove(); render(); });
+  div.addEventListener("input", render);
+  container.appendChild(div);
+  return div;
+}
+function readRows(container, baseForRate){
+  return [...container.querySelectorAll(".row")].map(r => {
+    const name = r.querySelector(".r-name").value.trim();
+    const rateRaw = r.querySelector(".r-rate").value;
+    let amount = num(r.querySelector(".r-amt").value);
+    if(rateRaw !== "" && baseForRate !== undefined) amount = baseForRate * num(rateRaw) / 100;
+    return {name, amount};
+  }).filter(r => r.name !== "" || r.amount !== 0);
+}
+
+const ONES=["","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten","Eleven","Twelve","Thirteen","Fourteen","Fifteen","Sixteen","Seventeen","Eighteen","Nineteen"];
+const TENS=["","","Twenty","Thirty","Forty","Fifty","Sixty","Seventy","Eighty","Ninety"];
+function two(n){ return n<20 ? ONES[n] : TENS[Math.floor(n/10)] + (n%10 ? " "+ONES[n%10] : ""); }
+function three(n){ return (Math.floor(n/100) ? ONES[Math.floor(n/100)]+" Hundred"+(n%100?" ":"") : "") + (n%100 ? two(n%100) : ""); }
+function inWords(n){
+  n = Math.round(n);
+  if(n===0) return "Zero Rupees only";
+  const parts=[];
+  const crore=Math.floor(n/1e7), lakh=Math.floor(n/1e5)%100, thou=Math.floor(n/1e3)%100, rest=n%1000;
+  if(crore) parts.push(two(crore)+" Crore");
+  if(lakh) parts.push(two(lakh)+" Lakh");
+  if(thou) parts.push(two(thou)+" Thousand");
+  if(rest) parts.push(three(rest));
+  return parts.join(" ")+" Rupees only";
+}
+
+function esc(s){ const d=document.createElement("div"); d.textContent=s; return d.innerHTML; }
+
+function render(){
+  $("sCompany").textContent = $("company").value.trim() || "Your Company Name";
+  $("sCompanyAddr").textContent = $("companyAddr").value.trim();
+  $("sName").textContent = $("empName").value.trim() || "—";
+  $("sCode").textContent = $("empCode").value.trim() || "—";
+  $("sDesig").textContent = $("designation").value.trim() || "—";
+  $("sDays").textContent = $("days").value || "—";
+  const pm = $("payMonth").value;
+  $("sMonth").textContent = pm ? "— " + new Date(pm+"-01T00:00:00").toLocaleDateString("en-IN",{month:"long",year:"numeric"}) : "";
+
+  const earnings = readRows($("earnRows"));
+  const base = earnings.length ? earnings[0].amount : 0;
+  const deductions = readRows($("dedRows"), base);
+  const earnTot = earnings.reduce((s,r)=>s+r.amount,0);
+  const dedTot = deductions.reduce((s,r)=>s+r.amount,0);
+  const net = earnTot - dedTot;
+
+  const rows = Math.max(earnings.length, deductions.length, 1);
+  let html = "";
+  for(let i=0;i<rows;i++){
+    const e = earnings[i], d = deductions[i];
+    html += "<tr><td>"+(e?esc(e.name):"")+"</td><td class='amt'>"+(e?fmt(e.amount):"")+"</td><td>"+(d?esc(d.name):"")+"</td><td class='amt'>"+(d?fmt(d.amount):"")+"</td></tr>";
+  }
+  $("sBody").innerHTML = html;
+  $("sEarnTot").textContent = fmt(earnTot);
+  $("sDedTot").textContent = fmt(dedTot);
+  $("sNet").textContent = fmt(net);
+  $("sWords").textContent = inWords(Math.max(net,0));
+}
+
+makeRow($("earnRows"), "Basic", "");
+makeRow($("earnRows"), "House Rent Allowance", "");
+makeRow($("earnRows"), "Other Allowance", "");
+makeRow($("dedRows"), "Deduction 1", "");
+$("addEarn").addEventListener("click", () => { makeRow($("earnRows"), "", ""); render(); });
+$("addDed").addEventListener("click", () => { makeRow($("dedRows"), "", ""); render(); });
+["company","companyAddr","empName","empCode","designation","payMonth","days"].forEach(id => $(id).addEventListener("input", render));
+$("printBtn").addEventListener("click", () => window.print());
+render();
+</script>
+<nav style="max-width:900px;margin:24px auto;padding:16px;text-align:center;font-family:system-ui,sans-serif"><strong>More free tools by Turtlelime</strong><br><a href="https://turtlelime.github.io/gst-invoice-maker/">GST Invoice Maker</a> · <a href="https://turtlelime.github.io/price-list-maker/">Price List Maker</a> · <a href="https://turtlelime.github.io/emi-calculator/">EMI Calculator</a><br><a href="https://www.turtlelime.com"><strong>Turtlelime — www.turtlelime.com</strong></a></nav></body>
+</html>
